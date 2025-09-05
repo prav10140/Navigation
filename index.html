@@ -4,10 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Leaflet Navigation with Satellite View</title>
-    
-    <!-- Leaflet CSS -->
+    <!-- Added Leaflet.js CSS and JS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         * {
             margin: 0;
@@ -42,7 +41,7 @@
 
         .search-input {
             flex: 1;
-            padding: 16px 20px;
+            padding: 15px 20px;
             font-size: 16px;
             border: 2px solid #e1e5e9;
             border-radius: 25px;
@@ -53,18 +52,18 @@
         }
 
         .search-input:focus {
-            border-color: #4285f4;
-            box-shadow: 0 4px 20px rgba(66, 133, 244, 0.2);
-            transform: translateY(-1px);
+            border-color: #667eea;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.2);
         }
 
         .search-input::placeholder {
             color: #9aa0a6;
         }
 
+        /* Added start navigation button styling */
         .start-btn {
-            padding: 16px 24px;
-            background: linear-gradient(135deg, #4285f4, #34a853);
+            padding: 15px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             border: none;
             border-radius: 25px;
@@ -72,47 +71,51 @@
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(66, 133, 244, 0.3);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
             white-space: nowrap;
         }
 
         .start-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 6px 25px rgba(66, 133, 244, 0.4);
+            box-shadow: 0 6px 25px rgba(102, 126, 234, 0.4);
         }
 
         .start-btn:disabled {
-            background: #ccc;
+            opacity: 0.6;
             cursor: not-allowed;
             transform: none;
-            box-shadow: none;
         }
 
         .map-container {
             flex: 1;
             position: relative;
             overflow: hidden;
+            border-radius: 20px 20px 0 0;
+            margin: 0 10px;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
         }
 
         #map {
             width: 100%;
             height: 100%;
+            border-radius: 20px 20px 0 0;
         }
 
+        /* Added directions panel styling */
         .directions-panel {
             position: absolute;
-            top: 20px;
             right: 20px;
-            width: 350px;
+            top: 20px;
+            width: 300px;
             max-height: 70%;
             background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(10px);
             border-radius: 15px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            transform: translateX(100%);
-            transition: transform 0.3s ease;
             z-index: 1000;
+            transform: translateX(320px);
+            transition: transform 0.3s ease;
+            overflow: hidden;
         }
 
         .directions-panel.show {
@@ -121,30 +124,25 @@
 
         .directions-header {
             padding: 20px;
-            background: linear-gradient(135deg, #4285f4, #34a853);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
 
-        .directions-title {
-            font-size: 18px;
-            font-weight: 600;
+        .directions-header h3 {
+            margin: 0;
+            font-size: 16px;
         }
 
         .close-btn {
             background: none;
             border: none;
             color: white;
-            font-size: 24px;
+            font-size: 20px;
             cursor: pointer;
-            padding: 0;
-            width: 30px;
-            height: 30px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            padding: 5px;
             border-radius: 50%;
             transition: background 0.2s ease;
         }
@@ -153,43 +151,35 @@
             background: rgba(255, 255, 255, 0.2);
         }
 
-        .route-info {
+        .directions-content {
             padding: 20px;
-            border-bottom: 1px solid #eee;
+            max-height: 400px;
+            overflow-y: auto;
         }
 
-        .route-stats {
-            display: flex;
-            gap: 20px;
+        .route-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
             margin-bottom: 15px;
-        }
-
-        .stat {
             text-align: center;
         }
 
-        .stat-value {
-            font-size: 20px;
-            font-weight: 600;
-            color: #4285f4;
+        .route-info .distance {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
         }
 
-        .stat-label {
-            font-size: 12px;
+        .route-info .duration {
+            font-size: 16px;
             color: #666;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .directions-list {
-            max-height: 300px;
-            overflow-y: auto;
-            padding: 0 20px 20px;
         }
 
         .direction-step {
             padding: 12px 0;
-            border-bottom: 1px solid #f0f0f0;
+            border-bottom: 1px solid #eee;
             display: flex;
             align-items: flex-start;
             gap: 12px;
@@ -202,14 +192,13 @@
         .step-icon {
             width: 24px;
             height: 24px;
-            background: #4285f4;
+            background: #667eea;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
             font-size: 12px;
-            font-weight: bold;
             flex-shrink: 0;
             margin-top: 2px;
         }
@@ -222,7 +211,7 @@
 
         .step-distance {
             font-size: 12px;
-            color: #666;
+            color: #888;
             margin-top: 4px;
         }
 
@@ -241,10 +230,10 @@
         }
 
         .loading-spinner {
-            width: 50px;
-            height: 50px;
+            width: 40px;
+            height: 40px;
             border: 4px solid #f3f3f3;
-            border-top: 4px solid #4285f4;
+            border-top: 4px solid #667eea;
             border-radius: 50%;
             animation: spin 1s linear infinite;
             margin: 0 auto 15px;
@@ -263,36 +252,10 @@
             background: #ff5252;
             color: white;
             padding: 15px 25px;
-            border-radius: 25px;
+            border-radius: 10px;
             z-index: 1000;
             display: none;
             box-shadow: 0 4px 15px rgba(255, 82, 82, 0.3);
-        }
-
-        /* Custom Leaflet layer control styling */
-        .leaflet-control-layers {
-            background: rgba(255, 255, 255, 0.95) !important;
-            backdrop-filter: blur(10px) !important;
-            border-radius: 10px !important;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1) !important;
-            border: none !important;
-        }
-
-        .leaflet-control-layers-toggle {
-            background-image: none !important;
-            width: 40px !important;
-            height: 40px !important;
-            border-radius: 10px !important;
-        }
-
-        .leaflet-control-layers-toggle:after {
-            content: '🗺️';
-            font-size: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            height: 100%;
         }
 
         @media (max-width: 768px) {
@@ -302,19 +265,37 @@
             
             .search-container {
                 flex-direction: column;
-                gap: 12px;
+                gap: 10px;
             }
             
             .search-input, .start-btn {
                 width: 100%;
-                padding: 14px 18px;
+                padding: 12px 16px;
                 font-size: 16px;
             }
 
+            .map-container {
+                margin: 0 5px;
+                border-radius: 15px 15px 0 0;
+            }
+
+            #map {
+                border-radius: 15px 15px 0 0;
+            }
+
             .directions-panel {
-                width: calc(100% - 40px);
-                right: 20px;
-                left: 20px;
+                right: 10px;
+                left: 10px;
+                width: auto;
+                transform: translateY(100%);
+                top: auto;
+                bottom: 0;
+                max-height: 50%;
+                border-radius: 15px 15px 0 0;
+            }
+
+            .directions-panel.show {
+                transform: translateY(0);
             }
         }
     </style>
@@ -326,9 +307,10 @@
                 type="text" 
                 id="searchInput" 
                 class="search-input" 
-                placeholder="Search for destination..."
+                placeholder="Search for a destination..."
                 autocomplete="off"
             >
+            <!-- Added start navigation button -->
             <button id="startBtn" class="start-btn" disabled>Start Navigation</button>
         </div>
     </div>
@@ -341,32 +323,21 @@
         
         <div id="errorMessage" class="error-message"></div>
         
-        <div id="map"></div>
-
+        <!-- Added directions panel -->
         <div id="directionsPanel" class="directions-panel">
             <div class="directions-header">
-                <div class="directions-title">Navigation</div>
-                <button id="closeDirections" class="close-btn">&times;</button>
+                <h3>Turn-by-turn Directions</h3>
+                <button class="close-btn" onclick="closeDirections()">&times;</button>
             </div>
-            <div class="route-info">
-                <div class="route-stats">
-                    <div class="stat">
-                        <div class="stat-value" id="routeDistance">--</div>
-                        <div class="stat-label">Distance</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-value" id="routeTime">--</div>
-                        <div class="stat-label">Time</div>
-                    </div>
-                </div>
+            <div class="directions-content">
+                <div id="routeInfo" class="route-info"></div>
+                <div id="directionsList"></div>
             </div>
-            <div class="directions-list" id="directionsList"></div>
         </div>
+        
+        <div id="map"></div>
     </div>
 
-    <!-- Leaflet JavaScript -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    
     <script>
         let map;
         let userLocation = null;
@@ -376,28 +347,33 @@
         let routePolyline = null;
         let currentRoute = null;
 
-        function initMap() {
-            // Create the map
-            map = L.map('map').setView([37.7749, -122.4194], 13);
+        // Map layers
+        let streetLayer, satelliteLayer;
 
-            // Define map layers
-            const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap contributors',
-                maxZoom: 19
+        // Initialize the map
+        function initMap() {
+            // Default location (San Francisco)
+            const defaultLocation = [37.7749, -122.4194];
+            
+            // Create the map
+            map = L.map('map').setView(defaultLocation, 13);
+
+            // Street layer (OpenStreetMap)
+            streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
             });
 
-            const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                attribution: '© Esri, Maxar, Earthstar Geographics',
-                maxZoom: 19
+            // Satellite layer (Esri World Imagery)
+            satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: '© Esri, Maxar, Earthstar Geographics'
             });
 
             // Add default layer
             streetLayer.addTo(map);
 
-            // Create layer control
             const baseLayers = {
-                "Street View": streetLayer,
-                "Satellite View": satelliteLayer
+                "Street": streetLayer,
+                "Satellite": satelliteLayer
             };
 
             L.control.layers(baseLayers).addTo(map);
@@ -416,9 +392,10 @@
                     (position) => {
                         userLocation = [position.coords.latitude, position.coords.longitude];
                         
+                        // Center map on user location
                         map.setView(userLocation, 15);
                         
-                        // Add user location marker
+                        // Add marker for current location
                         userMarker = L.circleMarker(userLocation, {
                             radius: 8,
                             fillColor: '#4285f4',
@@ -432,7 +409,7 @@
                     },
                     (error) => {
                         console.error('Geolocation error:', error);
-                        showError('Could not get your location. Please enable location services.');
+                        showError('Could not get your location. Using default location.');
                         hideLoading();
                     },
                     {
@@ -451,37 +428,34 @@
         function setupSearch() {
             const searchInput = document.getElementById('searchInput');
             const startBtn = document.getElementById('startBtn');
-
+            
+            // Handle search input
             searchInput.addEventListener('keypress', async (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    await searchPlace(searchInput.value);
+                    await searchLocation(searchInput.value);
                 }
             });
 
+            // Handle start navigation button
             startBtn.addEventListener('click', async () => {
                 if (userLocation && destinationLocation) {
                     await calculateRoute();
                 }
             });
-
-            // Close directions panel
-            document.getElementById('closeDirections').addEventListener('click', () => {
-                document.getElementById('directionsPanel').classList.remove('show');
-            });
         }
 
-        // Search for places using Nominatim API
-        async function searchPlace(query) {
+        // Search for location using Nominatim API
+        async function searchLocation(query) {
             if (!query.trim()) return;
 
             try {
-                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1`);
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
                 const results = await response.json();
 
                 if (results.length > 0) {
-                    const place = results[0];
-                    destinationLocation = [parseFloat(place.lat), parseFloat(place.lon)];
+                    const result = results[0];
+                    destinationLocation = [parseFloat(result.lat), parseFloat(result.lon)];
 
                     // Remove previous destination marker
                     if (destinationMarker) {
@@ -489,19 +463,10 @@
                     }
 
                     // Add destination marker
-                    destinationMarker = L.marker(destinationLocation, {
-                        icon: L.icon({
-                            iconUrl: 'data:image/svg+xml;base64,' + btoa(`
-                                <svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 12.5 12.5 28.5 12.5 28.5s12.5-16 12.5-28.5C25 5.6 19.4 0 12.5 0z" fill="#EA4335"/>
-                                    <circle cx="12.5" cy="12.5" r="7" fill="white"/>
-                                </svg>
-                            `),
-                            iconSize: [25, 41],
-                            iconAnchor: [12, 41],
-                            popupAnchor: [1, -34]
-                        })
-                    }).addTo(map).bindPopup(place.display_name);
+                    destinationMarker = L.marker(destinationLocation)
+                        .addTo(map)
+                        .bindPopup(`<strong>${result.display_name}</strong>`)
+                        .openPopup();
 
                     if (userLocation) {
                         const group = new L.featureGroup([
@@ -509,31 +474,31 @@
                             L.marker(destinationLocation)
                         ]);
                         map.fitBounds(group.getBounds().pad(0.1));
+                        
+                        // Enable start button
+                        document.getElementById('startBtn').disabled = false;
                     } else {
                         map.setView(destinationLocation, 15);
                     }
 
-                    // Enable start button
-                    document.getElementById('startBtn').disabled = false;
-
+                    // Clear search input
+                    document.getElementById('searchInput').value = '';
                 } else {
                     showError('No results found for: ' + query);
                 }
             } catch (error) {
                 console.error('Search error:', error);
-                showError('Error searching for location. Please try again.');
+                showError('Error searching for location');
             }
         }
 
-        // Calculate route using OSRM API
         async function calculateRoute() {
             if (!userLocation || !destinationLocation) return;
 
             try {
-                const start = `${userLocation[1]},${userLocation[0]}`;
-                const end = `${destinationLocation[1]},${destinationLocation[0]}`;
-                
-                const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${start};${end}?steps=true&geometries=geojson&overview=full`);
+                showLoading('Calculating route...');
+
+                const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${userLocation[1]},${userLocation[0]};${destinationLocation[1]},${destinationLocation[0]}?overview=full&geometries=geojson&steps=true`);
                 const data = await response.json();
 
                 if (data.routes && data.routes.length > 0) {
@@ -548,76 +513,63 @@
                     const coordinates = data.routes[0].geometry.coordinates.map(coord => [coord[1], coord[0]]);
                     routePolyline = L.polyline(coordinates, {
                         color: '#4285f4',
-                        weight: 6,
+                        weight: 5,
                         opacity: 0.8
                     }).addTo(map);
 
                     map.fitBounds(routePolyline.getBounds().pad(0.1));
 
                     // Show directions panel
-                    displayDirections(data.routes[0]);
-                    document.getElementById('directionsPanel').classList.add('show');
-
+                    showDirections(currentRoute);
                 } else {
-                    showError('Could not calculate route. Please try a different destination.');
+                    showError('Could not calculate route');
                 }
             } catch (error) {
                 console.error('Routing error:', error);
-                showError('Error calculating route. Please try again.');
+                showError('Error calculating route');
+            } finally {
+                hideLoading();
             }
         }
 
-        // Display turn-by-turn directions
-        function displayDirections(route) {
+        function showDirections(route) {
+            const panel = document.getElementById('directionsPanel');
+            const routeInfo = document.getElementById('routeInfo');
+            const directionsList = document.getElementById('directionsList');
+
+            // Show route summary
             const distance = (route.distance / 1000).toFixed(1);
             const duration = Math.round(route.duration / 60);
             
-            document.getElementById('routeDistance').textContent = distance + ' km';
-            document.getElementById('routeTime').textContent = duration + ' min';
+            routeInfo.innerHTML = `
+                <div class="distance">${distance} km</div>
+                <div class="duration">${duration} minutes</div>
+            `;
 
-            const directionsList = document.getElementById('directionsList');
-            directionsList.innerHTML = '';
-
-            route.legs.forEach((leg, legIndex) => {
-                leg.steps.forEach((step, stepIndex) => {
-                    const stepDiv = document.createElement('div');
-                    stepDiv.className = 'direction-step';
-                    
-                    const stepDistance = (step.distance / 1000).toFixed(1);
-                    const instruction = step.maneuver.instruction || getInstructionFromType(step.maneuver.type);
-                    
-                    stepDiv.innerHTML = `
-                        <div class="step-icon">${stepIndex + 1}</div>
-                        <div class="step-content">
+            // Show turn-by-turn directions
+            let directionsHTML = '';
+            route.legs[0].steps.forEach((step, index) => {
+                const stepDistance = (step.distance / 1000).toFixed(1);
+                const instruction = step.maneuver.instruction || 'Continue';
+                
+                directionsHTML += `
+                    <div class="direction-step">
+                        <div class="step-icon">${index + 1}</div>
+                        <div>
                             <div class="step-text">${instruction}</div>
                             <div class="step-distance">${stepDistance} km</div>
                         </div>
-                    `;
-                    
-                    directionsList.appendChild(stepDiv);
-                });
+                    </div>
+                `;
             });
+
+            directionsList.innerHTML = directionsHTML;
+            panel.classList.add('show');
         }
 
-        // Get instruction from maneuver type
-        function getInstructionFromType(type) {
-            const instructions = {
-                'depart': 'Head out',
-                'turn': 'Turn',
-                'new name': 'Continue',
-                'arrive': 'Arrive at destination',
-                'merge': 'Merge',
-                'on ramp': 'Take the ramp',
-                'off ramp': 'Take the exit',
-                'fork': 'Keep',
-                'end of road': 'Continue',
-                'continue': 'Continue straight',
-                'roundabout': 'Enter roundabout',
-                'rotary': 'Enter rotary',
-                'roundabout turn': 'Exit roundabout',
-                'notification': 'Note'
-            };
-            return instructions[type] || 'Continue';
+        // Close directions panel
+        function closeDirections() {
+            document.getElementById('directionsPanel').classList.remove('show');
         }
 
         // Show error message
@@ -629,6 +581,13 @@
             setTimeout(() => {
                 errorDiv.style.display = 'none';
             }, 5000);
+        }
+
+        // Show loading indicator
+        function showLoading(message = 'Loading...') {
+            const loadingDiv = document.getElementById('loading');
+            loadingDiv.querySelector('p').textContent = message;
+            loadingDiv.style.display = 'block';
         }
 
         // Hide loading indicator
