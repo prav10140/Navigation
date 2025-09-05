@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Maps Navigation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: white;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .search-container {
+            max-width: 600px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: #4285f4;
+        }
+
+        .search-button {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .search-button:hover {
+            background: #3367d6;
+        }
+
+        .clear-button {
+            position: absolute;
+            right: 80px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background-color 0.2s;
+        }
+
+        .clear-button:hover {
+            background: #c82333;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            min-height: 400px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .directions-panel {
+            background: white;
+            max-height: 300px;
+            overflow-y: auto;
+            border-top: 1px solid #e0e0e0;
+            display: none;
+        }
+
+        .directions-header {
+            padding: 16px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .route-info {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .directions-list {
+            padding: 0;
+            list-style: none;
+        }
+
+        .direction-step {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .step-icon {
+            width: 24px;
+            height: 24px;
+            background: #4285f4;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-instruction {
+            font-size: 14px;
+            line-height: 1.4;
+            margin-bottom: 4px;
+        }
+
+        .step-distance {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin: 16px;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status {
+            background: #d4edda;
+            color: #155724;
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin: 16px;
+            border: 1px solid #c3e6cb;
+        }
+
+        /* Responsive Design */
+        @media (min-width: 768px) {
+            .main-content {
+                flex-direction: row;
+            }
+
+            .map-container {
+                flex: 2;
+            }
+
+            .directions-panel {
+                flex: 1;
+                max-width: 400px;
+                border-top: none;
+                border-left: 1px solid #e0e0e0;
+                max-height: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding: 12px;
+            }
+
+            .search-input {
+                font-size: 16px; /* Prevents zoom on iOS */
+            }
+
+            .clear-button {
+                right: 70px;
+                padding: 6px 10px;
+            }
+
+            .search-button {
+                padding: 6px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="search-container">
+            <input 
+                type="text" 
+                id="searchInput" 
+                class="search-input" 
+                placeholder="Search for a destination..."
+                autocomplete="off"
+            >
+            <button id="clearButton" class="clear-button" style="display: none;">Clear</button>
+            <button id="searchButton" class="search-button">Navigate</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+        
+        <div id="directionsPanel" class="directions-panel">
+            <div class="directions-header">
+                <span>Directions</span>
+                <span id="routeInfo" class="route-info"></span>
+            </div>
+            <div id="directionsContent">
+                <div class="loading">Getting directions...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let directionsService;
+        let directionsRenderer;
+        let placesService;
+        let autocomplete;
+        let userLocation = null;
+        let currentLocationMarker = null;
+        let destinationMarker = null;
+
+        // Initialize the map
+        function initMap() {
+            // Default location (San Francisco)
+            const defaultLocation = { lat: 37.7749, lng: -122.4194 };
+
+            // Initialize map
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 15,
+                center: defaultLocation,
+                mapTypeControl: false,
+                streetViewControl: false,
+                fullscreenControl: false,
+                styles: [
+                    {
+                        featureType: 'poi',
+                        elementType: 'labels',
+                        stylers: [{ visibility: 'off' }]
+                    }
+                ]
+            });
+
+            // Initialize services
+            directionsService = new google.maps.DirectionsService();
+            directionsRenderer = new google.maps.DirectionsRenderer({
+                suppressMarkers: true,
+                polylineOptions: {
+                    strokeColor: '#4285f4',
+                    strokeWeight: 5,
+                    strokeOpacity: 0.8
+                }
+            });
+            directionsRenderer.setMap(map);
+            placesService = new google.maps.places.PlacesService(map);
+
+            // Initialize autocomplete
+            autocomplete = new google.maps.places.Autocomplete(
+                document.getElementById('searchInput'),
+                {
+                    types: ['establishment', 'geocode'],
+                    fields: ['place_id', 'geometry', 'name', 'formatted_address']
+                }
+            );
+
+            // Get user's current location
+            getCurrentLocation();
+
+            // Event listeners
+            setupEventListeners();
+        }
+
+        function getCurrentLocation() {
+            if (navigator.geolocation) {
+                showStatus('Getting your location...');
+                
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+
+                        // Center map on user location
+                        map.setCenter(userLocation);
+                        map.setZoom(15);
+
+                        // Add marker for current location
+                        if (currentLocationMarker) {
+                            currentLocationMarker.setMap(null);
+                        }
+
+                        currentLocationMarker = new google.maps.Marker({
+                            position: userLocation,
+                            map: map,
+                            title: 'Your Location',
+                            icon: {
+                                path: google.maps.SymbolPath.CIRCLE,
+                                scale: 8,
+                                fillColor: '#4285f4',
+                                fillOpacity: 1,
+                                strokeColor: '#ffffff',
+                                strokeWeight: 2
+                            }
+                        });
+
+                        hideStatus();
+                    },
+                    (error) => {
+                        console.error('Geolocation error:', error);
+                        showError('Could not get your location. Please search for a starting point.');
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 300000
+                    }
+                );
+            } else {
+                showError('Geolocation is not supported by this browser.');
+            }
+        }
+
+        function setupEventListeners() {
+            const searchInput = document.getElementById('searchInput');
+            const searchButton = document.getElementById('searchButton');
+            const clearButton = document.getElementById('clearButton');
+
+            // Search button click
+            searchButton.addEventListener('click', handleSearch);
+
+            // Enter key in search input
+            searchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleSearch();
+                }
+            });
+
+            // Clear button
+            clearButton.addEventListener('click', clearRoute);
+
+            // Show/hide clear button based on input
+            searchInput.addEventListener('input', (e) => {
+                clearButton.style.display = e.target.value ? 'block' : 'none';
+            });
+
+            // Autocomplete place selection
+            autocomplete.addListener('place_changed', () => {
+                const place = autocomplete.getPlace();
+                if (place.geometry) {
+                    handleSearch();
+                }
+            });
+        }
+
+        function handleSearch() {
+            const searchInput = document.getElementById('searchInput');
+            const destination = searchInput.value.trim();
+
+            if (!destination) {
+                showError('Please enter a destination.');
+                return;
+            }
+
+            if (!userLocation) {
+                showError('Current location not available. Please allow location access or try again.');
+                return;
+            }
+
+            // Get place details
+            const request = {
+                query: destination,
+                fields: ['place_id', 'geometry', 'name', 'formatted_address']
+            };
+
+            placesService.findPlaceFromQuery(request, (results, status) => {
+                if (status === google.maps.places.PlacesServiceStatus.OK && results[0]) {
+                    const place = results[0];
+                    calculateRoute(userLocation, place.geometry.location, place.name);
+                } else {
+                    showError('Could not find the destination. Please try a different search.');
+                }
+            });
+        }
+
+        function calculateRoute(start, end, destinationName) {
+            showStatus('Calculating route...');
+
+            const request = {
+                origin: start,
+                destination: end,
+                travelMode: google.maps.TravelMode.DRIVING,
+                unitSystem: google.maps.UnitSystem.METRIC,
+                avoidHighways: false,
+                avoidTolls: false
+            };
+
+            directionsService.route(request, (result, status) => {
+                if (status === google.maps.DirectionsStatus.OK) {
+                    // Display route on map
+                    directionsRenderer.setDirections(result);
+
+                    // Add custom markers
+                    addCustomMarkers(start, end, destinationName);
+
+                    // Display directions in panel
+                    displayDirections(result);
+
+                    // Show directions panel
+                    document.getElementById('directionsPanel').style.display = 'block';
+
+                    hideStatus();
+                } else {
+                    showError('Could not calculate route: ' + status);
+                }
+            });
+        }
+
+        function addCustomMarkers(start, end, destinationName) {
+            // Remove existing destination marker
+            if (destinationMarker) {
+                destinationMarker.setMap(null);
+            }
+
+            // Add destination marker
+            destinationMarker = new google.maps.Marker({
+                position: end,
+                map: map,
+                title: destinationName || 'Destination',
+                icon: {
+                    path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
+                    scale: 6,
+                    fillColor: '#ea4335',
+                    fillOpacity: 1,
+                    strokeColor: '#ffffff',
+                    strokeWeight: 2
+                }
+            });
+
+            // Add info window for destination
+            const infoWindow = new google.maps.InfoWindow({
+                content: `<div style="padding: 8px;"><strong>${destinationName || 'Destination'}</strong></div>`
+            });
+
+            destinationMarker.addListener('click', () => {
+                infoWindow.open(map, destinationMarker);
+            });
+        }
+
+        function displayDirections(directionsResult) {
+            const route = directionsResult.routes[0];
+            const leg = route.legs[0];
+
+            // Update route info
+            document.getElementById('routeInfo').textContent = 
+                `${leg.distance.text} • ${leg.duration.text}`;
+
+            // Create directions list
+            const directionsContent = document.getElementById('directionsContent');
+            const stepsList = document.createElement('ul');
+            stepsList.className = 'directions-list';
+
+            leg.steps.forEach((step, index) => {
+                const stepItem = document.createElement('li');
+                stepItem.className = 'direction-step';
+
+                const stepIcon = document.createElement('div');
+                stepIcon.className = 'step-icon';
+                stepIcon.textContent = index + 1;
+
+                const stepContent = document.createElement('div');
+                stepContent.className = 'step-content';
+
+                const instruction = document.createElement('div');
+                instruction.className = 'step-instruction';
+                instruction.innerHTML = step.instructions;
+
+                const distance = document.createElement('div');
+                distance.className = 'step-distance';
+                distance.textContent = step.distance.text;
+
+                stepContent.appendChild(instruction);
+                stepContent.appendChild(distance);
+                stepItem.appendChild(stepIcon);
+                stepItem.appendChild(stepContent);
+                stepsList.appendChild(stepItem);
+            });
+
+            directionsContent.innerHTML = '';
+            directionsContent.appendChild(stepsList);
+        }
+
+        function clearRoute() {
+            // Clear input
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearButton').style.display = 'none';
+
+            // Clear directions
+            directionsRenderer.setDirections({routes: []});
+
+            // Remove destination marker
+            if (destinationMarker) {
+                destinationMarker.setMap(null);
+                destinationMarker = null;
+            }
+
+            // Hide directions panel
+            document.getElementById('directionsPanel').style.display = 'none';
+
+            // Center on user location
+            if (userLocation) {
+                map.setCenter(userLocation);
+                map.setZoom(15);
+            }
+
+            hideStatus();
+        }
+
+        function showStatus(message) {
+            hideError();
+            const existing = document.querySelector('.status');
+            if (existing) existing.remove();
+
+            const status = document.createElement('div');
+            status.className = 'status';
+            status.textContent = message;
+            document.body.appendChild(status);
+        }
+
+        function showError(message) {
+            hideStatus();
+            const existing = document.querySelector('.error');
+            if (existing) existing.remove();
+
+            const error = document.createElement('div');
+            error.className = 'error';
+            error.textContent = message;
+            document.body.appendChild(error);
+
+            setTimeout(() => {
+                if (error.parentNode) {
+                    error.parentNode.removeChild(error);
+                }
+            }, 5000);
+        }
+
+        function hideStatus() {
+            const status = document.querySelector('.status');
+            if (status) status.remove();
+        }
+
+        function hideError() {
+            const error = document.querySelector('.error');
+            if (error) error.remove();
+        }
+
+        // Handle map loading errors
+        window.gm_authFailure = function() {
+            showError('Google Maps authentication failed. Please check your API key.');
+        };
+    </script>
+
+    <!-- Load Google Maps JavaScript API -->
+    <script async defer 
+        src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCXRcdV_ny-LKPbywTLhcRlKTRHT5rpdGo&libraries=places&callback=initMap">
+    </script>
+</body>
+</html>
