@@ -1012,6 +1012,36 @@
 
         // Initialize when page loads
         document.addEventListener('DOMContentLoaded', initMap);
+
+        function showNavigationPanel() {
+            const panel = document.getElementById('navigationPanel');
+            if (panel) {
+                panel.style.display = 'block';
+                panel.classList.add('active');
+            }
+        }
+
+        function updateNavigationDisplay() {
+            if (!currentRoute || !currentRoute.legs || !currentRoute.legs[0].steps) return;
+            
+            const steps = currentRoute.legs[0].steps;
+            const currentStep = steps[currentStepIndex];
+            
+            if (!currentStep) return;
+            
+            const directionElement = document.getElementById('current-direction');
+            const distanceElement = document.getElementById('step-distance');
+            
+            if (directionElement && currentStep.maneuver) {
+                const instruction = currentStep.maneuver.instruction || 'Continue straight';
+                directionElement.textContent = instruction;
+            }
+            
+            if (distanceElement && currentStep.distance) {
+                const distance = Math.round(currentStep.distance);
+                distanceElement.textContent = `${distance}m`;
+            }
+        }
     </script>
 </body>
 </html>
