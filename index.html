@@ -258,6 +258,25 @@
             box-shadow: 0 4px 15px rgba(255, 82, 82, 0.3);
         }
 
+        /* Added styling for current navigation step */
+        .direction-step.current-step {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            margin: 5px 0;
+            transform: scale(1.02);
+            transition: all 0.3s ease;
+        }
+
+        .direction-step.current-step .step-icon {
+            background: white;
+            color: #667eea;
+        }
+
+        .direction-step.current-step .step-distance {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
         @media (max-width: 768px) {
             .header {
                 padding: 15px;
@@ -346,6 +365,8 @@
         let destinationMarker = null;
         let routePolyline = null;
         let currentRoute = null;
+        let navigationInterval = null;
+        let currentStepIndex = 0;
 
         // Map layers
         let streetLayer, satelliteLayer;
@@ -469,16 +490,33 @@
                         .openPopup();
 
                     if (userLocation) {
+                        // Calculate distance to determine appropriate zoom
+                        const distance = map.distance(userLocation, destinationLocation);
+                        let zoomLevel;
+                        
+                        if (distance < 1000) { // Less than 1km
+                            zoomLevel = 16;
+                        } else if (distance < 5000) { // Less than 5km
+                            zoomLevel = 14;
+                        } else if (distance < 20000) { // Less than 20km
+                            zoomLevel = 12;
+                        } else {
+                            zoomLevel = 10;
+                        }
+                        
+                        // Fit bounds with better padding and minimum zoom
                         const group = new L.featureGroup([
                             L.marker(userLocation),
                             L.marker(destinationLocation)
                         ]);
-                        map.fitBounds(group.getBounds().pad(0.1));
+                        map.fitBounds(group.getBounds().pad(0.2), {
+                            maxZoom: zoomLevel
+                        });
                         
                         // Enable start button
                         document.getElementById('startBtn').disabled = false;
                     } else {
-                        map.setView(destinationLocation, 15);
+                        map.setView(destinationLocation, 16);
                     }
 
                     // Clear search input
@@ -517,10 +555,15 @@
                         opacity: 0.8
                     }).addTo(map);
 
-                    map.fitBounds(routePolyline.getBounds().pad(0.1));
+                    const routeBounds = routePolyline.getBounds();
+                    map.fitBounds(routeBounds.pad(0.1), {
+                        maxZoom: 15 // Prevent zooming in too much for long routes
+                    });
 
                     // Show directions panel
                     showDirections(currentRoute);
+                    
+                    startNavigationSimulation();
                 } else {
                     showError('Could not calculate route');
                 }
@@ -529,6 +572,50 @@
                 showError('Error calculating route');
             } finally {
                 hideLoading();
+            }
+        }
+
+        function startNavigationSimulation() {
+            if (navigationInterval) {
+                clearInterval(navigationInterval);
+            }
+            
+            currentStepIndex = 0;
+            
+            // Highlight current step
+            highlightCurrentStep();
+            
+            // Simulate navigation progress every 3 seconds
+            navigationInterval = setInterval(() => {
+                if (currentStepIndex < currentRoute.legs[0].steps.length - 1) {
+                    currentStepIndex++;
+                    highlightCurrentStep();
+                    
+                    // Center map on current step location
+                    const step = currentRoute.legs[0].steps[currentStepIndex];
+                    if (step.maneuver && step.maneuver.location) {
+                        const stepLocation = [step.maneuver.location[1], step.maneuver.location[0]];
+                        map.setView(stepLocation, 17, { animate: true });
+                    }
+                } else {
+                    // Navigation complete
+                    clearInterval(navigationInterval);
+                    showError('Navigation complete! You have arrived at your destination.');
+                }
+            }, 3000);
+        }
+
+        function highlightCurrentStep() {
+            // Remove previous highlighting
+            document.querySelectorAll('.direction-step').forEach(step => {
+                step.classList.remove('current-step');
+            });
+            
+            // Highlight current step
+            const steps = document.querySelectorAll('.direction-step');
+            if (steps[currentStepIndex]) {
+                steps[currentStepIndex].classList.add('current-step');
+                steps[currentStepIndex].scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }
 
@@ -553,7 +640,7 @@
                 const instruction = step.maneuver.instruction || 'Continue';
                 
                 directionsHTML += `
-                    <div class="direction-step">
+                    <div class="direction-step" data-step="${index}">
                         <div class="step-icon">${index + 1}</div>
                         <div>
                             <div class="step-text">${instruction}</div>
@@ -570,6 +657,10 @@
         // Close directions panel
         function closeDirections() {
             document.getElementById('directionsPanel').classList.remove('show');
+            if (navigationInterval) {
+                clearInterval(navigationInterval);
+                navigationInterval = null;
+            }
         }
 
         // Show error message
@@ -600,3 +691,4 @@
     </script>
 </body>
 </html>
+
