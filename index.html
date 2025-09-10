@@ -816,8 +816,11 @@
                 document.getElementById('speedDisplay').classList.add('show');
                 document.getElementById('locationBtn').classList.add('active');
                 
+                map.setView(userLocation, 18, { animate: true });
+                
+                document.getElementById('navigationPanel').classList.add('show');
+                
                 startNavigationUpdates();
-                fitMapToBounds();
             });
         }
 
@@ -848,53 +851,39 @@
         function startNavigationUpdates() {
             updateNavigationDisplay();
             
-            // Update navigation every 2 seconds for more responsive experience
-            navigationInterval = setInterval(() => {
-                if (isNavigating && currentRoute) {
-                    simulateNavigationProgress();
-                    updateNavigationDisplay();
-                }
-            }, 2000);
-        }
-
-        function simulateNavigationProgress() {
-            if (currentStepIndex < currentRoute.legs[0].steps.length - 1) {
-                // Simulate random speed between 30-60 km/h
-                simulatedSpeed = Math.floor(Math.random() * 30) + 30;
-                
-                // Progress through steps based on simulated movement
-                if (Math.random() > 0.7) { // 30% chance to advance to next step
-                    currentStepIndex++;
-                }
-            } else {
-                // Navigation complete
-                showError('🎉 Navigation complete! You have arrived at your destination.');
-                stopNavigation();
+            // Update navigation display when location changes in real-time
+            if (isNavigating && currentRoute) {
+                updateNavigationDisplay();
             }
         }
 
         function updateNavigationProgress(position) {
-            // In a real app, this would calculate actual progress based on GPS
-            // For demo purposes, we'll use the simulation
-        }
-
-        function updateNavigationDisplay() {
-            updateRouteInfo();
-            updateDirectionsList();
-            updateSpeedDisplay();
+            if (!isNavigating || !currentRoute) return;
             
-            // Center map on current step if available
-            if (currentRoute && currentRoute.legs[0].steps[currentStepIndex]) {
-                const step = currentRoute.legs[0].steps[currentStepIndex];
+            const currentLocation = [position.coords.latitude, position.coords.longitude];
+            const steps = currentRoute.legs[0].steps;
+            
+            let closestStepIndex = 0;
+            let minDistance = Infinity;
+            
+            steps.forEach((step, index) => {
                 if (step.maneuver && step.maneuver.location) {
                     const stepLocation = [step.maneuver.location[1], step.maneuver.location[0]];
-                    map.setView(stepLocation, 17, { animate: true });
+                    const distance = map.distance(currentLocation, stepLocation);
+                    
+                    if (distance < minDistance) {
+                        minDistance = distance;
+                        closestStepIndex = index;
+                    }
                 }
+            });
+            
+            if (minDistance < 50 && closestStepIndex > currentStepIndex) {
+                currentStepIndex = closestStepIndex;
+                updateNavigationDisplay();
             }
-        }
-
-        function showNavigationPanel() {
-            document.getElementById('navigationPanel').classList.add('show');
+            
+            map.setView(currentLocation, 18, { animate: true });
         }
 
         function updateRouteInfo() {
@@ -934,7 +923,12 @@
 
             currentRoute.legs[0].steps.forEach((step, index) => {
                 const distance = (step.distance / 1000).toFixed(1);
-                const instruction = step.maneuver.instruction || 'Continue straight';
+                let instruction = step.maneuver.instruction || 'Continue straight';
+                
+                if (step.name && step.name !== '') {
+                    instruction = `${instruction} on ${step.name}`;
+                }
+                
                 const isActive = index === currentStepIndex;
                 
                 // Get appropriate icon for maneuver type
@@ -970,12 +964,16 @@
                 'turn-slight-left': 'fa-arrow-left',
                 'turn-sharp-right': 'fa-arrow-right',
                 'turn-sharp-left': 'fa-arrow-left',
-                'straight': 'fa-arrow-up',
                 'uturn': 'fa-undo',
-                'merge': 'fa-code-branch',
-                'on-ramp': 'fa-arrow-right',
-                'off-ramp': 'fa-arrow-right',
+                'straight': 'fa-arrow-up',
+                'ramp-right': 'fa-arrow-right',
+                'ramp-left': 'fa-arrow-left',
+                'merge': 'fa-arrow-up',
                 'roundabout': 'fa-circle',
+                'roundabout-exit': 'fa-arrow-right',
+                'fork': 'fa-code-branch',
+                'end-of-road': 'fa-arrow-right',
+                'continue': 'fa-arrow-up',
                 'arrive': 'fa-flag-checkered'
             };
             
@@ -988,7 +986,7 @@
 
         function centerOnUser() {
             if (userLocation) {
-                map.setView(userLocation, 17, { animate: true });
+                map.setView(userLocation, 18, { animate: true });
             }
         }
 
