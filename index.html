@@ -669,81 +669,6 @@
                 min-height: 56px;
             }
         }
-
-        /* Enhanced mobile responsiveness */
-        @media (max-width: 768px) {
-            .container {
-                padding: 10px;
-                gap: 10px;
-            }
-            
-            .search-container {
-                flex-direction: column;
-                gap: 10px;
-            }
-            
-            .search-container input {
-                width: 100%;
-                font-size: 16px; /* Prevents zoom on iOS */
-            }
-            
-            .search-container button {
-                width: 100%;
-                padding: 12px;
-            }
-            
-            #map {
-                height: 50vh;
-                min-height: 300px;
-            }
-            
-            .directions {
-                max-height: 30vh;
-                font-size: 14px;
-            }
-        }
-        
-        /* Landscape orientation optimizations */
-        @media (orientation: landscape) and (max-height: 500px) {
-            .container {
-                flex-direction: row;
-                height: 100vh;
-            }
-            
-            .left-panel {
-                width: 300px;
-                height: 100vh;
-                overflow-y: auto;
-            }
-            
-            #map {
-                flex: 1;
-                height: 100vh;
-            }
-            
-            .search-container {
-                flex-direction: column;
-            }
-        }
-        
-        /* Better direction icons styling */
-        .direction-icon {
-            display: inline-block;
-            width: 20px;
-            text-align: center;
-            margin-right: 8px;
-        }
-        
-        .directions ul {
-            padding-left: 0;
-        }
-        
-        .directions li {
-            padding: 8px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            display: flex;
-            align-items: center;
-        }
     </style>
 </head>
 <body>
@@ -857,7 +782,9 @@
                 boxZoom: true,
                 keyboard: true,
                 tap: true,
-                trackResize: true
+                zoomAnimation: true,
+                fadeAnimation: true,
+                markerZoomAnimation: true
             });
 
             // Add zoom control to bottom right
@@ -1384,82 +1311,24 @@
                 if (userLocation) {
                     map.setView([userLocation[0], userLocation[1]], map.getZoom());
                 }
-                console.log("[v0] Map resized for orientation change");
+                
+                // Update UI layout based on orientation
+                const isLandscape = window.innerWidth > window.innerHeight;
+                const controlsContainer = document.querySelector('.nav-controls');
+                if (controlsContainer) {
+                    if (isLandscape) {
+                        controlsContainer.style.flexDirection = 'row';
+                        controlsContainer.style.height = 'auto';
+                    } else {
+                        controlsContainer.style.flexDirection = 'column';
+                    }
+                }
             }, 100);
         }
 
+        // Listen for orientation changes
         window.addEventListener('orientationchange', handleOrientationChange);
         window.addEventListener('resize', handleOrientationChange);
-        screen.orientation?.addEventListener('change', handleOrientationChange);
-
-        function displayDirections(route) {
-            const directionsDiv = document.getElementById('directions');
-            if (!route.legs || !route.legs[0] || !route.legs[0].steps) {
-                directionsDiv.innerHTML = '<p>No directions available</p>';
-                return;
-            }
-
-            let html = '<h3>Turn-by-turn Directions:</h3><ul>';
-            route.legs[0].steps.forEach((step, index) => {
-                const maneuver = step.maneuver;
-                let instruction = '';
-                let icon = '➡️';
-
-                switch (maneuver.type) {
-                    case 'depart':
-                        instruction = `Head ${getDirection(maneuver.bearing_after)} on ${step.name || 'road'}`;
-                        icon = '🚀';
-                        break;
-                    case 'turn':
-                        const modifier = maneuver.modifier;
-                        if (modifier === 'left') {
-                            instruction = `Turn left onto ${step.name || 'road'}`;
-                            icon = '⬅️';
-                        } else if (modifier === 'right') {
-                            instruction = `Turn right onto ${step.name || 'road'}`;
-                            icon = '➡️';
-                        } else if (modifier === 'slight left') {
-                            instruction = `Slight left onto ${step.name || 'road'}`;
-                            icon = '↖️';
-                        } else if (modifier === 'slight right') {
-                            instruction = `Slight right onto ${step.name || 'road'}`;
-                            icon = '↗️';
-                        } else if (modifier === 'sharp left') {
-                            instruction = `Sharp left onto ${step.name || 'road'}`;
-                            icon = '↩️';
-                        } else if (modifier === 'sharp right') {
-                            instruction = `Sharp right onto ${step.name || 'road'}`;
-                            icon = '↪️';
-                        } else {
-                            instruction = `Continue onto ${step.name || 'road'}`;
-                            icon = '⬆️';
-                        }
-                        break;
-                    case 'continue':
-                        instruction = `Continue straight on ${step.name || 'road'}`;
-                        icon = '⬆️';
-                        break;
-                    case 'arrive':
-                        instruction = 'You have arrived at your destination';
-                        icon = '🏁';
-                        break;
-                    default:
-                        instruction = step.name ? `Continue on ${step.name}` : 'Continue straight';
-                        icon = '⬆️';
-                }
-
-                const distance = step.distance ? ` (${(step.distance / 1000).toFixed(1)} km)` : '';
-                html += `<li><span class="direction-icon">${icon}</span> ${instruction}${distance}</li>`;
-            });
-            html += '</ul>';
-            directionsDiv.innerHTML = html;
-        }
-
-        function getDirection(bearing) {
-            const directions = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
-            const index = Math.round(bearing / 45) % 8;
-            return directions[index];
-        }
     </script>
 </body>
 </html>
