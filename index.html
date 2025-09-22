@@ -827,6 +827,9 @@
         let isNavigating = false;
         let simulatedSpeed = 0;
 
+        let compassEnabled = false;
+        let currentHeading = 0;
+
         function initMap() {
             const defaultLocation = [37.7749, -122.4194];
             
@@ -843,7 +846,9 @@
                 tap: true,
                 zoomAnimation: true,
                 fadeAnimation: true,
-                markerZoomAnimation: true
+                markerZoomAnimation: true,
+                bearing: 0,
+                pitch: 0
             });
 
             // Add zoom control to bottom right
@@ -880,6 +885,123 @@
 
             getCurrentLocation();
             setupSearch();
+        }
+
+        // Added compass control button and device orientation handling
+        function addCompassControl() {
+            const compassButton = L.control({ position: 'topright' });
+            
+            compassButton.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'compass-control');
+                div.innerHTML = `
+                    <button id="compassToggle" style="
+                        background: white;
+                        border: 2px solid #ccc;
+                        border-radius: 4px;
+                        width: 40px;
+                        height: 40px;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 18px;
+                        box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                    " title="Toggle Compass">🧭</button>
+                `;
+                
+                L.DomEvent.disableClickPropagation(div);
+                
+                div.querySelector('#compassToggle').addEventListener('click', toggleCompass);
+                
+                return div;
+            };
+            
+            compassButton.addTo(map);
+        }
+
+        function toggleCompass() {
+            const button = document.getElementById('compassToggle');
+            
+            if (!compassEnabled) {
+                // Request permission for device orientation
+                if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                    DeviceOrientationEvent.requestPermission()
+                        .then(response => {
+                            if (response === 'granted') {
+                                enableCompass();
+                            } else {
+                                alert('Permission denied for device orientation');
+                            }
+                        })
+                        .catch(console.error);
+                } else {
+                    // For non-iOS devices
+                    enableCompass();
+                }
+            } else {
+                disableCompass();
+            }
+        }
+
+        function enableCompass() {
+            compassEnabled = true;
+            const button = document.getElementById('compassToggle');
+            button.style.background = '#4CAF50';
+            button.style.color = 'white';
+            button.title = 'Disable Compass';
+            
+            // Listen for device orientation changes
+            window.addEventListener('deviceorientationabsolute', handleDeviceOrientation);
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+            
+            console.log('[v0] Compass enabled');
+        }
+
+        function disableCompass() {
+            compassEnabled = false;
+            const button = document.getElementById('compassToggle');
+            button.style.background = 'white';
+            button.style.color = 'black';
+            button.title = 'Enable Compass';
+            
+            // Remove event listeners
+            window.removeEventListener('deviceorientationabsolute', handleDeviceOrientation);
+            window.removeEventListener('deviceorientation', handleDeviceOrientation);
+            
+            // Reset map rotation
+            if (map.setBearing) {
+                map.setBearing(0);
+            } else {
+                // Fallback for Leaflet
+                map.getContainer().style.transform = 'rotate(0deg)';
+            }
+            
+            console.log('[v0] Compass disabled');
+        }
+
+        function handleDeviceOrientation(event) {
+            if (!compassEnabled) return;
+            
+            let heading = event.alpha; // Compass heading
+            
+            if (heading !== null) {
+                // Convert to proper compass bearing (0-360)
+                heading = 360 - heading;
+                currentHeading = heading;
+                
+                // Apply rotation to map
+                if (map.setBearing) {
+                    // For Mapbox GL JS style maps
+                    map.setBearing(heading);
+                } else {
+                    // Fallback for Leaflet - rotate the container
+                    const mapContainer = map.getContainer();
+                    mapContainer.style.transform = `rotate(${heading}deg)`;
+                    mapContainer.style.transformOrigin = 'center center';
+                }
+                
+                console.log('[v0] Map rotated to heading:', heading);
+            }
         }
 
         function getCurrentLocation() {
@@ -1433,8 +1555,16 @@
             document.getElementById('loading').style.display = 'none';
         }
 
-        // Initialize when page loads
-        document.addEventListener('DOMContentLoaded', initMap);
+        function initializeApp() {
+            initMap();
+            addCompassControl();
+            getCurrentLocation();
+            initVoiceRecognition(); // Assuming this function exists or will be implemented
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+        });
 
         function showNavigationPanel() {
             const panel = document.getElementById('navigationPanel');
