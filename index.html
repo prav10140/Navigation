@@ -1010,13 +1010,18 @@
                 isListening = true;
                 voiceBtn.classList.add('listening');
                 voiceBtn.innerHTML = '<i class="fas fa-stop"></i>';
-                searchInput.placeholder = 'Listening... Speak now';
+                searchInput.placeholder = 'Listening... Say "take me to [place]" or just the place name';
             });
 
             recognition.onresult = async (event) => {
-                const transcript = event.results[0][0].transcript;
-                searchInput.value = transcript;
-                await searchLocation(transcript);
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                console.log('[v0] Voice input received:', transcript);
+                
+                const processedQuery = processVoiceCommand(transcript);
+                console.log('[v0] Processed query:', processedQuery);
+                
+                searchInput.value = processedQuery;
+                await searchLocation(processedQuery);
             };
 
             recognition.onend = () => {
@@ -1040,6 +1045,41 @@
                     alert('No speech detected. Please try again.');
                 }
             };
+        }
+
+        function processVoiceCommand(transcript) {
+            // Remove common navigation phrases and extract the destination
+            const navigationPhrases = [
+                'take me to',
+                'navigate to',
+                'go to',
+                'find',
+                'search for',
+                'show me',
+                'where is',
+                'directions to',
+                'route to'
+            ];
+            
+            let cleanedQuery = transcript.trim();
+            
+            // Remove navigation phrases from the beginning
+            for (const phrase of navigationPhrases) {
+                if (cleanedQuery.startsWith(phrase)) {
+                    cleanedQuery = cleanedQuery.substring(phrase.length).trim();
+                    break;
+                }
+            }
+            
+            // Remove articles and common words that might interfere with search
+            cleanedQuery = cleanedQuery.replace(/^(the|a|an)\s+/i, '');
+            
+            // If the query is empty after processing, return the original
+            if (!cleanedQuery) {
+                return transcript;
+            }
+            
+            return cleanedQuery;
         }
 
         async function searchLocation(query) {
